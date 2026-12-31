@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#050611">
+<title>For You — 2027</title>
+<style>
+  :root { --bg:#050611; --cyan:#63f4ff; --pink:#ff65d7; --violet:#a98bff; --gold:#ffe6a1; }
+  * { box-sizing:border-box }
+  html,body { margin:0; width:100%; height:100%; overflow:hidden; background:var(--bg); color:#eef7ff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  body { background: radial-gradient(ellipse at 50% 68%, #15102e 0%, #090a1d 43%, #04050d 100%); }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .vignette { position:fixed; inset:0; pointer-events:none; background:radial-gradient(ellipse, transparent 38%, rgba(0,0,0,.48) 100%); }
+  .grain { position:fixed; inset:-50%; opacity:.055; pointer-events:none; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E"); animation:grain .25s steps(2) infinite; }
+  @keyframes grain { 0%{transform:translate(0,0)} 25%{transform:translate(2%,-1%)} 50%{transform:translate(-1%,2%)} 75%{transform:translate(1%,1%)} }
+  .hud { position:fixed; inset:0; padding:clamp(16px,3vw,34px); pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; z-index:3; }
+  .topline,.bottomline { display:flex; justify-content:space-between; align-items:center; gap:16px; color:#9bb4d0; font-size:10px; letter-spacing:.18em; text-transform:uppercase; }
+  .sig { color:#b8a9ff; }
+  .status { display:flex; align-items:center; gap:8px; }
+  .dot { width:6px;height:6px;border-radius:50%;background:#70ffe1;box-shadow:0 0 12px #70ffe1; }
+  .bottomline { align-items:flex-end; }
+  .coordinates { line-height:1.8; opacity:.72; }
+  .progress-wrap { width:min(180px,28vw); text-align:right; }
+  .progress-label { margin-bottom:8px; }
+  .progress { height:2px; background:#27334b; overflow:hidden; }
+  .progress > i { display:block; width:0%; height:100%; background:linear-gradient(90deg,var(--violet),var(--cyan)); box-shadow:0 0 12px var(--cyan); transition:width .25s linear; }
+  .center-copy { position:fixed; z-index:4; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; pointer-events:none; padding:24px; }
+  .eyebrow { color:#9cc9e9; font-size:clamp(9px,1.4vw,12px); letter-spacing:.34em; text-transform:uppercase; opacity:0; transform:translateY(10px); transition:all 1s ease; }
+  .year { font-family:Georgia,serif; font-size:clamp(76px,17vw,190px); font-weight:400; letter-spacing:-.075em; line-height:.95; margin:.05em 0 .16em; color:#f6edff;
+    text-shadow:0 0 18px #a98bff88,0 0 55px #8c6cff66,0 0 110px #55dfff33;
+    opacity:0; transform:scale(.86); transition:opacity 1.4s ease, transform 1.8s cubic-bezier(.16,1,.3,1); }
+  .message { max-width:680px; min-height:3.2em; color:#e5e7ff; font-family:Georgia,serif; font-size:clamp(17px,2.6vw,27px); line-height:1.5; letter-spacing:.01em; opacity:0; transform:translateY(14px); transition:all 1.4s ease; text-shadow:0 2px 20px #050611; }
+  .signature { margin-top:22px; color:#a9b6d8; font-size:10px; letter-spacing:.25em; text-transform:uppercase; opacity:0; transition:opacity 1.5s ease; }
+  .show .eyebrow,.show .message { opacity:1; transform:translateY(0); }
+  .show .year { opacity:1; transform:scale(1); }
+  .show .signature { opacity:1; }
+  .intro { position:fixed; z-index:5; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:28px; background:radial-gradient(ellipse at center,#10152d 0%,#060713 62%,#03040a 100%); transition:opacity 1.4s ease, visibility 1.4s; }
+  .intro.out { opacity:0; visibility:hidden; }
+  .intro-kicker { color:#8ba6c7; letter-spacing:.35em; font-size:10px; text-transform:uppercase; }
+  .intro h1 { font-family:Georgia,serif; font-weight:400; font-size:clamp(32px,6vw,66px); margin:22px 0 12px; letter-spacing:-.035em; }
+  .intro p { color:#a8b5d2; font-size:12px; line-height:1.8; max-width:420px; }
+  .start { pointer-events:auto; margin-top:32px; border:1px solid #8b83d8; color:#e9e7ff; background:#17152b99; padding:14px 22px; border-radius:2px; font:inherit; font-size:10px; letter-spacing:.22em; text-transform:uppercase; cursor:pointer; box-shadow:0 0 28px #8b83d822; transition:.3s; }
+  .start:hover { background:#282044; box-shadow:0 0 34px #a98bff55; transform:translateY(-2px); }
+  .controls { position:fixed; z-index:6; right:clamp(16px,3vw,34px); top:clamp(55px,7vw,82px); display:flex; gap:8px; opacity:0; transition:opacity 1s; }
+  .controls.visible { opacity:1; }
+  .controls button { pointer-events:auto; background:#090d1dbb; color:#9eb2d0; border:1px solid #34415e; padding:8px 11px; font:inherit; font-size:9px; letter-spacing:.12em; cursor:pointer; }
+  .controls button:hover { color:white; border-color:#9d8cff; }
+  .sound-note { position:fixed; z-index:4; bottom:65px; left:50%; transform:translateX(-50%); font-size:9px; color:#7586a5; letter-spacing:.12em; text-align:center; width:90%; opacity:0; transition:opacity 1s; }
+  .sound-note.visible { opacity:1; }
+  @media(max-width:600px) {
+    .topline,.bottomline { font-size:8px; letter-spacing:.1em; }
+    .coordinates { display:none; }
+    .hud { padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+    .progress-wrap { width:min(150px,42vw); }
+    .center-copy { padding: max(76px, 11vh) 20px max(112px, 15vh); }
+    .year { font-size:clamp(72px,22vw,118px); margin:.02em 0 .2em; }
+    .message { width:100%; max-width:430px; font-size:clamp(17px,4.8vw,22px); line-height:1.48; }
+    .signature { width:100%; max-width:430px; margin-top:18px; font-size:clamp(10px,2.8vw,12px); line-height:1.8; letter-spacing:.015em; }
+    .controls { top:auto; bottom:calc(78px + env(safe-area-inset-bottom)); right:14px; }
+    .controls button { padding:9px 10px; font-size:9px; }
+    .sound-note { bottom:calc(48px + env(safe-area-inset-bottom)); font-size:8px; }
+    .intro { padding: max(24px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom)); }
+    .intro h1 { font-size:clamp(30px,8vw,44px); }
+    .intro p { max-width:330px; }
+  }
+  @media(max-height:650px) and (max-width:600px) {
+    .center-copy { padding-top:62px; padding-bottom:104px; }
+    .year { font-size:clamp(62px,17vh,92px); }
+    .message { font-size:clamp(15px,3.8vh,19px); }
+    .signature { margin-top:12px; font-size:10px; }
+  }
+  @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+</style>
+</head>
+<body>
+<canvas id="space"></canvas>
+<div class="vignette"></div><div class="grain"></div>
+<div class="hud">
+  <div class="topline"><span class="sig">✳ DEEP SPACE BOTANICALS / 001</span><span class="status"><i class="dot"></i> SIGNAL LOCKED · EARTH / SOL</span></div>
+  <div class="bottomline">
+    <div class="coordinates">RA 00h 00m 01s &nbsp; DEC +∞°<br>TRANSMISSION: A LITTLE SOMETHING FOR YOU</div>
+    <div class="progress-wrap"><div class="progress-label">YEAR TRANSITION <span id="pct">00</span>%</div><div class="progress"><i id="bar"></i></div></div>
+  </div>
+</div>
+<div class="center-copy" id="copy">
+  <div class="eyebrow">A new orbit begins · 01.01.2027</div>
+  <div class="year">2027</div>
+  <div class="message" id="message">Memento mori, memento vivere, sed ante omnia:<br>per aspera ad astra.</div>
+  <div class="signature">¡Feliz año nuevo, piñita!<br>¡Que sigamos siendo unos perdedores enamorados en 2027!<br>Con amor, Ale ♥</div>
+</div>
+<div class="sound-note" id="soundNote">SOUND IS OPTIONAL · TAP SOUND ON TO HEAR THE SYNTHETIC AMBIENCE</div>
+<div class="controls" id="controls"><button id="replay">↻ REPLAY</button><button id="sound">♫ SOUND OFF</button></div>
+<div class="intro" id="intro">
+  <div class="intro-kicker">INCOMING TRANSMISSION · 31 DEC 2026</div>
+  <h1>New year, new me<br>type shit.</h1>
+  <p>A tiny cosmic event, made just for you.</p>
+  <button class="start" id="begin">OPEN TRANSMISSION&nbsp; ↗</button>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('space'), ctx = canvas.getContext('2d');
+  const intro = document.getElementById('intro'), copy = document.getElementById('copy');
+  const bar = document.getElementById('bar'), pct = document.getElementById('pct');
+  const controls = document.getElementById('controls'), soundBtn = document.getElementById('sound');
+  const soundNote = document.getElementById('soundNote');
+  let W=0,H=0,DPR=1, stars=[], particles=[], flowers=[], fireworks=[];
+  let running=false, startAt=0, elapsed=0, raf=0, audio=null, soundOn=false;
+  const TAU=Math.PI*2, rand=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const palette=['#ff62d6','#69eaff','#b38cff','#ffcf82','#8dffdf'];
+  function resize(){
+    DPR=Math.min(devicePixelRatio||1, (innerWidth<=600?1.35:1.75)); W=innerWidth; H=innerHeight;
+    canvas.width=Math.floor(W*DPR); canvas.height=Math.floor(H*DPR);
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    stars=Array.from({length:Math.floor(W*H/(W<=600?5200:3800))},()=>({x:rand(0,W),y:rand(0,H),r:rand(.35,1.5),a:rand(.15,.8),p:rand(0,TAU),s:rand(.3,1.4)}));
+    makeFlowers();
+  }
+  function makeFlowers(){
+    flowers=[]; const n=5, baseY=H*.73, spread=Math.min(W*.29,250);
+    for(let i=0;i<n;i++){
+      const x=W/2+(i-2)*spread/2, y=H*(.39+Math.abs(i-2)*.025);
+      flowers.push({x,y,baseY, size:Math.min(W,H)*(.105+((i%2)*.012)), color:palette[i], phase:i*1.3, bloomAt:3.4+i*.42, petals:7+(i%3), stem:rand(.78,1.12)});
+    }
+  }
+  function glow(x,y,r,color,alpha=1){
+    ctx.save(); ctx.globalAlpha=alpha; ctx.shadowBlur=r*2.3; ctx.shadowColor=color; ctx.fillStyle=color;
+    ctx.beginPath();ctx.arc(x,y,Math.max(.4,r),0,TAU);ctx.fill();ctx.restore();
+  }
+  function line(x1,y1,x2,y2,color,width,alpha=1){
+    ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.shadowBlur=12;ctx.shadowColor=color;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();
+  }
+  function addBurst(x,y,count=90,power=3){
+    for(let i=0;i<count;i++){const a=rand(0,TAU),v=rand(.4,power);fireworks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(45,95),max:95,color:palette[Math.floor(rand(0,palette.length))],r:rand(.7,2.1)});}
+  }
+  function makePetals(f,t,amount){
+    const cx=f.x, cy=f.y, R=f.size, n=f.petals;
+    // Parametric rose-like rosette: each luminous point traces a petal curve.
+    const count=Math.floor(320*amount);
+    for(let i=0;i<count;i++){
+      const u=i/count*TAU*5, petal=Math.floor((u/TAU)*n)%n;
+      const a=petal*TAU/n + Math.sin(u*1.7+f.phase)*.09;
+      const rr=R*(.12+.88*Math.pow(Math.max(0,Math.sin(u*n/5)),.75));
+      const x=cx+Math.cos(a)*rr, y=cy+Math.sin(a)*rr*.78;
+      const twinkle=.55+.45*Math.sin(t*2+i*.13+f.phase);
+      glow(x,y,rand(.55,1.25),f.color,amount*twinkle*.8);
+    }
+    // central luminous core
+    glow(cx,cy,R*.085,'#ffffff',amount*.9); glow(cx,cy,R*.16,f.color,amount*.5);
+    // orbital pollen points
+    for(let k=0;k<22;k++){const a=t*.28+k*TAU/22+f.phase,rr=R*(.9+.13*Math.sin(t+k));glow(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr*.78,1.1,'#d9f8ff',amount*.6);}
+  }
+  function drawStem(f,amount,t){
+    const bend=(f.x-W/2)*.10, x0=f.x, y0=f.baseY, x1=f.x+bend, y1=f.y+f.size*.3;
+    ctx.save();ctx.globalAlpha=amount*.8;ctx.strokeStyle=f.color;ctx.lineWidth=1.4;ctx.shadowBlur=13;ctx.shadowColor=f.color;
+    ctx.beginPath();ctx.moveTo(x0,y0);ctx.quadraticCurveTo(x0+bend*.3,(y0+y1)/2,x1,y1);ctx.stroke();ctx.restore();
+    for(let j=0;j<2;j++){let q=.43+j*.19, lx=x0+(x1-x0)*q,ly=y0+(y1-y0)*q;ctx.save();ctx.translate(lx,ly);ctx.rotate((j?-.8:.8)+(f.x-W/2)*.0005);ctx.globalAlpha=amount*.55;ctx.strokeStyle=f.color;ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(j?10:-10,-7,13,4,.2,0,TAU);ctx.stroke();ctx.restore();}
+  }
+  function draw(t){
+    ctx.clearRect(0,0,W,H);
+    // Stars and faint drifting nebula haze
+    const haze=ctx.createRadialGradient(W*.5,H*.57,0,W*.5,H*.57,Math.max(W,H)*.6);
+    haze.addColorStop(0,'rgba(73,45,133,.13)');haze.addColorStop(.55,'rgba(27,67,111,.055)');haze.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=haze;ctx.fillRect(0,0,W,H);
+    for(const s of stars){const a=s.a*(.55+.45*Math.sin(t*s.s+s.p));glow(s.x+Math.sin(t*.03+s.p)*5,s.y+Math.cos(t*.04+s.p)*4,s.r,'#c7e5ff',a);}
+    // Fine orbital ellipses
+    ctx.save();ctx.translate(W/2,H*.59);ctx.rotate(-.13);ctx.strokeStyle='rgba(115,144,220,.12)';ctx.lineWidth=1;
+    for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(0,0,Math.min(W*.39,420)+i*18,Math.min(H*.12,95)+i*8,0,0,TAU);ctx.stroke();}
+    ctx.restore();
+    const flowerProgress=clamp((t-2.2)/3.4,0,1);
+    flowers.forEach((f,i)=>{
+      const a=clamp((t-f.bloomAt)/2.1,0,1);
+      if(a>0){drawStem(f,a,t);makePetals(f,t,a);}
+    });
+    // drifting pollen particles, seeded continuously
+    if(t>3 && particles.length<330){for(let i=0;i<4;i++)particles.push({x:rand(W*.2,W*.8),y:H+rand(0,40),vx:rand(-.35,.35),vy:rand(-.5,-1.6),life:rand(100,240),max:240,r:rand(.5,1.7),c:palette[Math.floor(rand(0,5))]});}
+    particles=particles.filter(p=>p.life-->0);
+    for(const p of particles){p.x+=p.vx+Math.sin(t+p.y*.01)*.12;p.y+=p.vy;glow(p.x,p.y,p.r,p.c,clamp(p.life/50,0,.65));}
+    fireworks=fireworks.filter(p=>p.life-->0);
+    for(const p of fireworks){p.x+=p.vx;p.y+=p.vy;p.vy+=.018;p.vx*=.992;glow(p.x,p.y,p.r,p.color,clamp(p.life/35,0,1));}
+    // A delicate light horizon beneath the bouquet
+    const horizon=ctx.createLinearGradient(W*.2,H*.8,W*.8,H*.8);
+    horizon.addColorStop(0,'rgba(0,0,0,0)');horizon.addColorStop(.5,'rgba(112,100,220,.3)');horizon.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=horizon;ctx.fillRect(W*.15,H*.79,W*.7,1);
+  }
+  function animate(now){
+    if(!running)return; elapsed=(now-startAt)/1000; draw(elapsed);
+    const p=clamp(elapsed/15,0,1);bar.style.width=(p*100)+'%';pct.textContent=String(Math.round(p*100)).padStart(2,'0');
+    if(elapsed>10 && !window._burst1){window._burst1=true;addBurst(W*.26,H*.26,95,3.1);addBurst(W*.73,H*.25,95,3.1);}
+    if(elapsed>12 && !window._burst2){window._burst2=true;addBurst(W*.5,H*.19,180,4.2);}
+    if(elapsed>8)copy.classList.add('show');
+    if(elapsed>8)soundNote.classList.add('visible');
+    raf=requestAnimationFrame(animate);
+  }
+  function start(){
+    cancelAnimationFrame(raf); running=true;startAt=performance.now();elapsed=0;particles=[];fireworks=[];
+    window._burst1=false;window._burst2=false;copy.classList.remove('show');
+    bar.style.width='0%';pct.textContent='00';soundNote.classList.remove('visible');
+    resize(); intro.classList.add('out');controls.classList.add('visible');
+    raf=requestAnimationFrame(animate);
+    setTimeout(()=>{if(running)addBurst(W*.5,H*.28,55,2.4);},4200);
+  }
+  function toggleSound(){
+    if(!audio){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audio=new AC();}
+    if(audio.state==='suspended')audio.resume();
+    soundOn=!soundOn;soundBtn.textContent=soundOn?'♫ SOUND ON':'♫ SOUND OFF';
+    if(soundOn){
+      const osc=audio.createOscillator(),gain=audio.createGain();osc.type='sine';osc.frequency.value=110;gain.gain.value=.018;osc.connect(gain);gain.connect(audio.destination);osc.start();
+      const osc2=audio.createOscillator(),g2=audio.createGain();osc2.type='sine';osc2.frequency.value=164.81;g2.gain.value=.009;osc2.connect(g2);g2.connect(audio.destination);osc2.start();
+      audio._nodes=[osc,gain,osc2,g2];
+    } else if(audio._nodes){audio._nodes[0].stop();audio._nodes[2].stop();audio._nodes=null;}
+  }
+  document.getElementById('begin').addEventListener('click',start);
+  document.getElementById('replay').addEventListener('click',start);
+  soundBtn.addEventListener('click',toggleSound);
+  window.addEventListener('resize',resize);
+  resize();draw(0);
+})();
+</script>
+</body>
+</html>
